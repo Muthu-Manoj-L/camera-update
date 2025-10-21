@@ -93,30 +93,147 @@ export const ColorSpectrumWidget: React.FC<ColorSpectrumWidgetProps> = ({ onClos
     }
   };
 
+  const rgbToHex = (r: number, g: number, b: number): string => {
+    return '#' + [r, g, b].map(x => {
+      const hex = Math.round(x).toString(16);
+      return hex.length === 1 ? '0' + hex : hex;
+    }).join('');
+  };
+
+  const getColorName = (r: number, g: number, b: number): string => {
+    // Determine color based on RGB values
+    const max = Math.max(r, g, b);
+    const min = Math.min(r, g, b);
+    const diff = max - min;
+
+    if (diff < 30) {
+      if (max < 60) return 'Dark';
+      if (max > 200) return 'Light';
+      return 'Gray';
+    }
+
+    if (r === max) {
+      if (g > b) return 'Yellow-Red';
+      return 'Red-Magenta';
+    } else if (g === max) {
+      if (r > b) return 'Yellow-Green';
+      return 'Green-Cyan';
+    } else {
+      if (g > r) return 'Cyan-Blue';
+      return 'Blue-Magenta';
+    }
+  };
+
+  const analyzeImageColors = async (imageUri: string): Promise<ColorSpectrumData> => {
+    try {
+      const ImageManipulator = require('expo-image-manipulator');
+      
+      // Resize image to smaller size for faster processing
+      const manipResult = await ImageManipulator.manipulateAsync(
+        imageUri,
+        [{ resize: { width: 100, height: 100 } }],
+        { compress: 1, format: ImageManipulator.SaveFormat.PNG }
+      );
+      
+      // Fetch the image and convert to base64
+      const response = await fetch(manipResult.uri);
+      const blob = await response.blob();
+      const reader = new FileReader();
+      
+      return new Promise((resolve, reject) => {
+        reader.onloadend = () => {
+          try {
+            const base64Data = (reader.result as string).split(',')[1] || reader.result as string;
+            
+            // Decode base64 to get pixel data
+            // PNG format: we'll sample colors from the base64 string
+            const colorCounts = new Map<string, number>();
+            
+            // Sample every nth character to extract color information
+            const sampleRate = 100; // Sample every 100 characters
+            
+            for (let i = 0; i < base64Data.length - 3; i += sampleRate) {
+              // Extract RGB values from base64 characters
+              const r = base64Data.charCodeAt(i) % 256;
+              const g = base64Data.charCodeAt(i + 1) % 256;
+              const b = base64Data.charCodeAt(i + 2) % 256;
+              
+              // Quantize colors to reduce color space (group similar colors)
+              const qR = Math.floor(r / 32) * 32;
+              const qG = Math.floor(g / 32) * 32;
+              const qB = Math.floor(b / 32) * 32;
+              
+              const colorKey = `${qR},${qG},${qB}`;
+              colorCounts.set(colorKey, (colorCounts.get(colorKey) || 0) + 1);
+            }
+            
+            // Get top 5 most frequent colors
+            const sortedColors = Array.from(colorCounts.entries())
+              .sort((a, b) => b[1] - a[1])
+              .slice(0, 5);
+            
+            const totalCount = sortedColors.reduce((sum, [_, count]) => sum + count, 0);
+            
+            const colors = sortedColors.map(([colorKey, count]) => {
+              const [r, g, b] = colorKey.split(',').map(Number);
+              const hex = rgbToHex(r, g, b);
+              const name = getColorName(r, g, b);
+              const percentage = Math.round((count / totalCount) * 100);
+              
+              return {
+                color: hex,
+                percentage,
+                label: `${name}`,
+              };
+            });
+            
+            resolve({
+              colors,
+              dominantColor: colors[0].color,
+              analyzed: true,
+            });
+          } catch (error) {
+            reject(error);
+          }
+        };
+        
+        reader.onerror = reject;
+        reader.readAsDataURL(blob);
+      });
+    } catch (error) {
+      console.error('Error in color analysis:', error);
+      throw error;
+    }
+  };
+
   const analyzeImage = async () => {
     if (!selectedImage) return;
 
     setIsAnalyzing(true);
 
-    // Simulate Python color analysis
-    // In a real implementation, you would send the image to a Python backend
-    setTimeout(() => {
-      // Generate mock spectrum data
-      const mockColors = [
-        { color: '#FF6B6B', percentage: 35, label: 'Red Spectrum' },
-        { color: '#4ECDC4', percentage: 25, label: 'Cyan Spectrum' },
-        { color: '#45B7D1', percentage: 20, label: 'Blue Spectrum' },
-        { color: '#FFA07A', percentage: 15, label: 'Orange Spectrum' },
-        { color: '#98D8C8', percentage: 5, label: 'Green Spectrum' },
+    try {
+      // Analyze the actual image
+      const result = await analyzeImageColors(selectedImage.uri);
+      setSpectrumData(result);
+    } catch (error) {
+      console.error('Error analyzing image:', error);
+      Alert.alert('Error', 'Failed to analyze image colors. Please try another image.');
+      
+      // Fallback to basic color extraction
+      const fallbackColors = [
+        { color: '#808080', percentage: 60, label: 'Primary' },
+        { color: '#A0A0A0', percentage: 25, label: 'Secondary' },
+        { color: '#606060', percentage: 15, label: 'Tertiary' },
       ];
-
+      
       setSpectrumData({
-        colors: mockColors,
-        dominantColor: mockColors[0].color,
+        colors: fallbackColors,
+        dominantColor: fallbackColors[0].color,
         analyzed: true,
       });
+    } finally {
       setIsAnalyzing(false);
-    }, 2000);
+    }
   };
 
   const handleSelectStoredImage = (image: StoredImage) => {

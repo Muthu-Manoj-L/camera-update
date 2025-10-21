@@ -1,5 +1,6 @@
 import { Camera } from 'expo-camera';
 import { Paths, Directory, File } from 'expo-file-system';
+import * as MediaLibrary from 'expo-media-library';
 
 export interface StoredImage {
   id: string;
@@ -52,7 +53,7 @@ export const requestCameraPermissions = async (): Promise<boolean> => {
 };
 
 /**
- * Save captured image to local storage
+ * Save captured image to local storage and phone gallery
  */
 export const saveCapturedImage = async (imageUri: string): Promise<StoredImage | null> => {
   try {
@@ -66,6 +67,21 @@ export const saveCapturedImage = async (imageUri: string): Promise<StoredImage |
     // Copy the image from cache to app documents
     const sourceFile = new File(imageUri);
     await sourceFile.copy(destinationFile);
+
+    // Save to phone's gallery (MediaLibrary)
+    try {
+      const { status } = await MediaLibrary.requestPermissionsAsync();
+      if (status === 'granted') {
+        // Save to gallery
+        await MediaLibrary.saveToLibraryAsync(imageUri);
+        console.log('Image saved to phone gallery');
+      } else {
+        console.warn('Media library permission not granted, image saved to app storage only');
+      }
+    } catch (galleryError) {
+      console.error('Error saving to gallery:', galleryError);
+      // Continue even if gallery save fails - image is still in app storage
+    }
 
     const storedImage: StoredImage = {
       id: timestamp.toString(),

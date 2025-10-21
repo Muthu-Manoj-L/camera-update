@@ -399,25 +399,39 @@ export default function DeviceConnectionScreen() {
           {/* Camera Sensor */}
           <TouchableOpacity
             onPress={async () => {
-              const hasPermission = await requestCameraPermissions();
-              if (hasPermission) {
-                setSelectedSensor('camera');
-                setCameraPermissionGranted(true);
-                DeviceEventEmitter.emit('device:selected', {
-                  id: 'camera',
-                  device_name: 'Camera Sensor',
-                  type: 'sensor'
-                });
-              } else {
-                Alert.alert('Permission Denied', 'Camera permission is required to use this feature.');
+              console.log('========== Camera sensor tapped ==========');
+              try {
+                const hasPermission = await requestCameraPermissions();
+                console.log('Camera permission granted:', hasPermission);
+                if (hasPermission) {
+                  console.log('Setting camera state...');
+                  setSelectedSensor('camera');
+                  setCameraPermissionGranted(true);
+                  console.log('Opening camera preview now...');
+                  setShowCameraPreview(true); // Automatically open camera preview
+                  console.log('showCameraPreview state set to true');
+                  DeviceEventEmitter.emit('device:selected', {
+                    id: 'camera',
+                    device_name: 'Camera Sensor',
+                    type: 'sensor'
+                  });
+                  console.log('========== Camera setup complete ==========');
+                } else {
+                  console.log('Permission denied by user');
+                  Alert.alert('Permission Denied', 'Camera permission is required to use this feature.');
+                }
+              } catch (error) {
+                console.error('Error opening camera:', error);
+                Alert.alert('Error', 'Failed to open camera: ' + error);
               }
             }}
-            activeOpacity={0.8}
+            activeOpacity={0.7}
+            style={{ marginBottom: 16 }}
           >
             <View
               style={selectedSensor === 'camera' 
-                ? { borderWidth: 2, borderColor: colors.primary, borderRadius: 16, marginBottom: 16 }
-                : { marginBottom: 16 }
+                ? { borderWidth: 2, borderColor: colors.primary, borderRadius: 16 }
+                : {}
               }
             >
               <GradientCard style={styles.deviceCard}>
@@ -442,30 +456,39 @@ export default function DeviceConnectionScreen() {
                   </View>
 
                   {selectedSensor === 'camera' ? (
-                    <CheckCircle size={24} color={colors.primary} />
-                  ) : (
                     <CheckCircle size={24} color={colors.success} />
+                  ) : (
+                    <XCircle size={24} color={colors.textSecondary} />
                   )}
                 </View>
 
-                <View
-                  style={[
-                    styles.statusBadge,
-                    {
-                      backgroundColor: selectedSensor === 'camera' ? colors.success + '20' : colors.textSecondary + '20',
-                    },
-                  ]}
-                >
-                  <Text
+                <View style={styles.deviceStats}>
+                  <View style={styles.stat}>
+                    <CameraIcon size={20} color={colors.primary} />
+                    <Text style={[styles.statText, { color: colors.textSecondary }]}>
+                      Ready to capture
+                    </Text>
+                  </View>
+
+                  <View
                     style={[
-                      styles.statusText,
+                      styles.statusBadge,
                       {
-                        color: selectedSensor === 'camera' ? colors.success : colors.textSecondary,
+                        backgroundColor: selectedSensor === 'camera' ? colors.success + '20' : colors.textSecondary + '20',
                       },
                     ]}
                   >
-                    {selectedSensor === 'camera' ? 'online' : 'offline'}
-                  </Text>
+                    <Text
+                      style={[
+                        styles.statusText,
+                        {
+                          color: selectedSensor === 'camera' ? colors.success : colors.textSecondary,
+                        },
+                      ]}
+                    >
+                      {selectedSensor === 'camera' ? 'online' : 'offline'}
+                    </Text>
+                  </View>
                 </View>
 
                 {selectedSensor === 'camera' && (

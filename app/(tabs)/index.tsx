@@ -24,6 +24,7 @@ import {
   ChevronRight,
   Radio,
   Sun,
+  Camera as CameraIcon,
 } from 'lucide-react-native';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useAuth } from '@/contexts/AuthContext';
@@ -34,8 +35,11 @@ import { CalibrationModal } from '@/components/CalibrationModal';
 import { MeasurementModal } from '@/components/MeasurementModal';
 import { WidgetModal } from '@/components/WidgetModal';
 import { DevicePickerModal } from '@/components/DevicePickerModal';
+import { CameraPreview } from '@/components/CameraPreview';
 import * as ExpoCamera from 'expo-camera';
 import { supabase } from '@/lib/supabase';
+import { requestCameraPermissions, StoredImage } from '@/lib/cameraService';
+import { Modal } from 'react-native';
 import { FRONTEND_ONLY } from '@/contexts/AuthContext';
 import { DeviceEventEmitter } from 'react-native';
 import { LightSensor } from 'expo-sensors';
@@ -66,6 +70,7 @@ export default function DashboardScreen() {
   const [recentLive, setRecentLive] = useState<{ device?: string; value?: number } | null>(null);
   const [activeMeasurement, setActiveMeasurement] = useState<{ id?: string; target?: number; progress?: number } | null>(null);
   const [sensorValue, setSensorValue] = useState<number | null>(null);
+  const [showCameraPreview, setShowCameraPreview] = useState(false);
 
   useEffect(() => {
     console.log('Dashboard mounted, availableDevices:', availableDevices);
@@ -191,6 +196,7 @@ export default function DashboardScreen() {
   const getDeviceIcon = (deviceId: string) => {
     if (deviceId.startsWith('proximity')) return <Radio size={20} color={colors.primary} />;
     if (deviceId.startsWith('light')) return <Sun size={20} color={colors.primary} />;
+    if (deviceId.startsWith('camera')) return <CameraIcon size={20} color={colors.primary} />;
     return <Wifi size={20} color={colors.primary} />;
   };
 
@@ -234,6 +240,7 @@ export default function DashboardScreen() {
   const availableDevices = [
     { id: 'proximity:local', device_name: 'Phone proximity sensor', status: 'online', battery_level: 100, signal_strength: 100, last_connected: new Date().toISOString() },
     { id: 'light:local', device_name: 'Phone ambient light sensor', status: 'online', battery_level: 100, signal_strength: 100, last_connected: new Date().toISOString() },
+    { id: 'camera:local', device_name: 'Phone camera', status: 'online', battery_level: 100, signal_strength: 100, last_connected: new Date().toISOString() },
     // you can append real remote devices from supabase/devices table here
   ];
 
@@ -343,7 +350,30 @@ export default function DashboardScreen() {
               {availableDevices && availableDevices.length > 0 ? (
                 availableDevices.map((d) => {
                   return (
-                    <TouchableOpacity key={d.id} onPress={() => setPickerVisible(true)}>
+                    <TouchableOpacity key={d.id} onPress={async () => {
+                      // If camera device, open camera preview directly
+                      if (d.id.startsWith('camera')) {
+                        console.log('========== Camera device tapped from dashboard ==========');
+                        try {
+                          const hasPermission = await requestCameraPermissions();
+                          console.log('Camera permission granted:', hasPermission);
+                          if (hasPermission) {
+                            console.log('Opening camera preview...');
+                            setDevice(d);
+                            setShowCameraPreview(true);
+                            console.log('========== Camera preview opened ==========');
+                          } else {
+                            Alert.alert('Permission Denied', 'Camera permission is required to use this feature.');
+                          }
+                        } catch (error) {
+                          console.error('Error opening camera:', error);
+                          Alert.alert('Error', 'Failed to open camera');
+                        }
+                      } else {
+                        // For other devices, show picker modal
+                        setPickerVisible(true);
+                      }
+                    }}>
                       <View style={styles.deviceListItem}>
                         <View style={styles.deviceListItemLeft}>
                           {getDeviceIcon(d.id)}
@@ -423,7 +453,24 @@ export default function DashboardScreen() {
         setActiveWidget('Recorded Data');
         setWidgetVisible(true);
       }} />
-  <WidgetModal visible={widgetVisible} widget={activeWidget} onClose={() => { setWidgetVisible(false); setActiveWidget(null); }} deviceConnected={!!device} device={device} />
+      <WidgetModal visible={widgetVisible} widget={activeWidget} onClose={() => { setWidgetVisible(false); setActiveWidget(null); }} deviceConnected={!!device} device={device} />
+      
+      {/* Camera Preview Modal */}
+      <Modal
+        visible={showCameraPreview}
+        animationType="slide"
+        presentationStyle="fullScreen"
+        onRequestClose={() => setShowCameraPreview(false)}
+      >
+        <CameraPreview
+          onImageCaptured={(image: StoredImage) => {
+            console.log('Image captured:', image);
+            setShowCameraPreview(false);
+            Alert.alert('Success', 'Image saved to gallery!');
+          }}
+          onClose={() => setShowCameraPreview(false)}
+        />
+      </Modal>
     </View>
   );
 }
