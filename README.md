@@ -274,3 +274,5 @@ Troubleshooting:
 - If routing fails on refresh, ensure the redirects in `netlify.toml` exist (they are included by default in this repo).
 
 If you want, I can create a CI workflow or GitHub Action to automatically deploy to Netlify on push.
+#   c a l i b e r a t i o n _ p r o b l e m  
+ 

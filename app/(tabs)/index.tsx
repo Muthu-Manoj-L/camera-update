@@ -36,6 +36,7 @@ import { MeasurementModal } from '@/components/MeasurementModal';
 import { WidgetModal } from '@/components/WidgetModal';
 import { DevicePickerModal } from '@/components/DevicePickerModal';
 import { CameraPreview } from '@/components/CameraPreview';
+import { CalibrationWidget } from '@/components/CalibrationWidget';
 import * as ExpoCamera from 'expo-camera';
 import { supabase } from '@/lib/supabase';
 import { requestCameraPermissions, StoredImage } from '@/lib/cameraService';
@@ -422,6 +423,13 @@ export default function DashboardScreen() {
               onPress={action.onPress}
             />
           ))}
+        </View>
+
+        <View style={styles.section}>
+          <Text style={[styles.sectionTitle, { color: colors.text }]}>
+            Calibration
+          </Text>
+          <CalibrationWidget />
         </View>
 
         <View style={styles.section}>
